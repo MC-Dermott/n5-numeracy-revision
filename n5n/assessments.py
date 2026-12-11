@@ -14,7 +14,9 @@ PAPER_A = [
 # B and C keep the same mark structure (the SQA thresholds depend on it) but change some of the questions
 PAPER_B = [("Appreciation and Depreciation", "Depreciation") if k == 0 else ("Fractions", "How Many Is the Rest?") if k == 5 else ("Pie Charts", "Pie Chart from the Total") if k == 10 else it
            for k, it in enumerate(PAPER_A)]
+PAPER_B[4] = ("Reading Scales", "Two Readings: Fridge and Freezer")
 PAPER_C = list(PAPER_A)
+PAPER_C[4] = ("Reading Scales", "Two Readings: Health Check")
 
 UNIT = "National 5 Numeracy"
 NOTE = "A calculator is allowed. Show your working on paper. Where the question asks you to justify, choose Yes/No (or More/Less) and check your working in the answer."

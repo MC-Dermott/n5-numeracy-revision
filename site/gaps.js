@@ -37,7 +37,7 @@ window.GAPS = [
    cite:"Costs from tables", from:[["Costs from Tables",["Family Fares","Journey Time and Fares"]]]},
   {id:"scale-step", unit:M, title:"Scales: work out what one small step is worth",
    tip:"Look at the long marks, then count the small steps between them. 10 ÷ 5 = 2 for each small step. Do not guess.",
-   cite:"Reading scales", from:[["Reading Scales",["Rulers and Scales","Thermometers","Dials and Gauges"]]]},
+   cite:"Reading scales", from:[["Reading Scales",["Rulers and Scales","Thermometers","Dials and Gauges","Two Readings: Tyres","Two Readings: Fridge and Freezer","Two Readings: Health Check"]]]},
   {id:"bp", unit:M, title:"Blood pressure: look at BOTH readings",
    tip:"Read the systolic dial and the diastolic dial. High if EITHER reading is in the high range. Quote the number from your reading that proves it.",
    cite:"Health charts", from:[["Health Charts",["Blood Pressure"]]]},

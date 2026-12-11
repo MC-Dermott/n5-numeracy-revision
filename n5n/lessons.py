@@ -103,6 +103,10 @@ LESSONS = {
      "A dial is a scale bent into a curve. Read it in the same way.\n1. Find the nearest long mark before the needle.\n2. Count the small steps to the needle.\n3. Write the unit.",
      [("A dial shows the pressure in a tyre. The long marks are at 0, 10, 20, 30 psi, with 5 small steps between each long mark. The needle is 2 small steps past the 30 mark. Work out the tyre pressure in psi.", ["Each small step = 10 ÷ 5 = 2 psi", "2 steps = 4 psi", "Reading = 30 + 4 = 34 psi"])],
      ["Always write the unit with your reading."], ["Dials and Gauges"]),
+    ("Two readings and a decision",
+     "Some questions give two instruments and a table. Do it in three steps:\n1. Read the first scale. Write the number and the unit.\n2. Read the second scale.\n3. Compare BOTH readings with the table, then say what it means. Use your numbers in the answer.",
+     [("A fridge should be 0°C to 5°C. A freezer should be −18°C or colder. The fridge thermometer shows 7°C and the freezer thermometer shows −20°C. Explain what this tells you about the fridge and the freezer.", ["Fridge reading = 7°C. Freezer reading = −20°C", "7°C is above 5°C, so the fridge is too warm", "−20°C is colder than −18°C, so the freezer is safe"])],
+     ["Check each reading against its own row in the table. Do not mix them up."], ["Two Readings: Tyres", "Two Readings: Fridge and Freezer", "Two Readings: Health Check"]),
 ],
 "Health Charts": [
     ("Blood pressure",

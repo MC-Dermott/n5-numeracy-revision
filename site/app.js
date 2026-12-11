@@ -590,7 +590,7 @@
     app.innerHTML = `<h1>Unit assessments</h1>
       <p class="soft">Practice papers in the style of the SQA National 5 Numeracy unit assessment. Each one has 11 questions, a timer and no help. A calculator is allowed.
       Outcome 1 is money, time and measurement. Outcome 2 is graphs and probability. Marking follows the SQA marking instructions: one mark for each step of the working, and you need 20 out of 32 for Outcome 1 and 6 out of 9 for Outcome 2.
-      After you finish, tick the marks your working earned. The app ticks the marks for any answers it can see are right</p>`;
+      After you finish, tick the marks your working earned. The app ticks the marks for any answers it can see are right.</p>`;
     for (const u of [...new Set(PAPERS.map(p => p.unit))]) {
       add(app, "h2", {}, esc(u));
       const grid = add(app, "div", {class: "grid"});

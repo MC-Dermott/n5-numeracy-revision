@@ -468,3 +468,71 @@ def ratio_share3():
     d = max(shares) - min(shares)
     return Qx(ctx + " How much more does the largest share get than the smallest share?", d, steps + [("Largest − smallest", d)], base + [f"Largest = {money(max(shares))}, smallest = {money(min(shares))}", f"Difference = <strong>{money(d)}</strong>"],
               [(max(shares), "take the smallest share away from the largest.")], tol=0.005)
+
+
+# =============================================================== Two readings and a decision (the same marks as the blood pressure question)
+
+def _flex(*pics):
+    return '<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end">' + "".join(pics) + "</div>"
+
+
+def _two(ctx, ask_a, ask_b, a_val, b_val, tol_a, tol_b, unit_a, unit_b, ask_c, ans, opts, why, label_a, label_b):
+    d = Multi(ctx, [("(a)", Qx(ask_a, a_val, [], [f"{label_a} = {fnum(a_val)} {unit_a}."], [], tol=tol_a)),
+                    ("(b)", Qx(ask_b, b_val, [], [f"{label_b} = {fnum(b_val)} {unit_b}."], [], tol=tol_b)),
+                    ("(c)", Q(ask_c, ans, [], [f"{label_a} = {fnum(a_val)} {unit_a}. {label_b} = {fnum(b_val)} {unit_b}.", why, f"<strong>{ans}</strong>"], [], opts=opts))])
+    d["marks"] = [M("Read from the scale (1.3)", f"{label_a} = {fnum(a_val)} {unit_a}", "1.3", (0,)), M("Read from the scale (1.3)", f"{label_b} = {fnum(b_val)} {unit_b}", "1.3", (1,)),
+                  M("Explain what the readings tell you (1.4 M)", f"{ans}. {why}", "1.4M", (2,))]
+    return d
+
+
+def tyre_pressures():
+    for _ in range(100):
+        f_, r_ = random.randrange(16, 50, 2), random.randrange(16, 50, 2)
+        low, high = min(f_, r_) < 28, max(f_, r_) > 36
+        if not (low and high):
+            break
+    else:
+        raise Skip
+    who = name()
+    def which(bad):
+        t = [(n_, v) for n_, v in (("front tyre", f_), ("rear tyre", r_)) if bad(v)]
+        return " and ".join(f"The {n_} ({v} psi)" for n_, v in t), len(t)
+    if low:
+        w, k = which(lambda v: v < 28)
+        ans, why = "At least one tyre needs more air", f"{w} {'is' if k == 1 else 'are'} below 28 psi."
+    elif high:
+        w, k = which(lambda v: v > 36)
+        ans, why = "At least one tyre has too much air", f"{w} {'is' if k == 1 else 'are'} above 36 psi."
+    else:
+        ans, why = "Both tyres are correct", "Both readings are from 28 to 36 psi."
+    grid = table([["Tyre pressure", "Meaning"], ["below 28 psi", "needs more air"], ["28 to 36 psi", "correct"], ["above 36 psi", "too much air"]])
+    ctx = (f"{who} checks the pressure in the front and rear tyres of a car. The gauges are shown. The table shows what the pressures mean.{grid}"
+           + _flex(dial_svg(0, 60, 10, 2, f_, "psi", "Front tyre", "Front tyre gauge"), dial_svg(0, 60, 10, 2, r_, "psi", "Rear tyre", "Rear tyre gauge")))
+    return _two(ctx, "Write down the pressure in the front tyre, in psi.", "Write down the pressure in the rear tyre, in psi.", f_, r_, 0.9, 0.9, "psi", "psi",
+                f"What do the readings tell {who} about the tyres?", ans, ["Both tyres are correct", "At least one tyre needs more air", "At least one tyre has too much air"], why, "Front tyre", "Rear tyre")
+
+
+def fridge_freezer():
+    fr, fz = random.randint(1, 9), random.randrange(-26, -9, 2)
+    warm_fr, warm_fz = fr > 5, fz > -18
+    ans = "Both are too warm" if warm_fr and warm_fz else "The fridge is too warm" if warm_fr else "The freezer is too warm" if warm_fz else "Both are safe"
+    why = {"Both are too warm": f"The fridge ({fr}°C) is above 5°C and the freezer ({str(fz).replace('-', '−')}°C) is above −18°C.", "The fridge is too warm": f"The fridge ({fr}°C) is above 5°C.",
+           "The freezer is too warm": f"The freezer ({str(fz).replace('-', '−')}°C) is above −18°C.", "Both are safe": "The fridge is from 0°C to 5°C and the freezer is −18°C or colder."}[ans]
+    grid = table([["", "Safe temperature"], ["Fridge", "0°C to 5°C"], ["Freezer", "−18°C or colder"]])
+    ctx = (f"{name()} checks the thermometers in a fridge and a freezer. The table shows the safe temperatures.{grid}"
+           + _flex(thermometer_svg(-10, 20, 5, 1, fr, "Fridge thermometer"), thermometer_svg(-30, 10, 10, 2, fz, "Freezer thermometer")))
+    return _two(ctx, "Write down the temperature of the fridge, in °C.", "Write down the temperature of the freezer, in °C.", fr, fz, 0.45, 0.9, "°C", "°C",
+                "What do the readings tell you about the fridge and the freezer?", ans, ["Both are safe", "The fridge is too warm", "The freezer is too warm", "Both are too warm"], why, "Fridge", "Freezer")
+
+
+def health_check():
+    t = rnd(random.randrange(366, 405, 2) / 10, 1)
+    pulse = random.randrange(60, 175, 5)
+    doc = t >= 38 or pulse > 120
+    who = name()
+    why = (f"The temperature ({fnum(t, 1)}°C) is 38°C or more." if t >= 38 else "") + (f" The pulse ({pulse}) is more than 120." if pulse > 120 else "")
+    why = why.strip() or f"The temperature ({fnum(t, 1)}°C) is below 38°C and the pulse ({pulse}) is not more than 120."
+    ctx = (f"A nurse checks {who}'s temperature and pulse. A person should see a doctor if their temperature is 38°C or more, or if their pulse is more than 120 beats per minute. "
+           f"The readings are shown on the thermometer and the dial." + _flex(thermometer_svg(35, 41, 1, 0.2, t, "Thermometer"), dial_svg(0, 200, 20, 5, pulse, "beats per minute", "Pulse", "Pulse dial")))
+    return _two(ctx, "Write down the temperature, in °C.", "Write down the pulse, in beats per minute.", t, pulse, 0.09, 2.2, "°C", "beats per minute",
+                f"What do the readings tell the nurse about {who}?", "See a doctor" if doc else "No need to see a doctor", ["See a doctor", "No need to see a doctor"], why, "Temperature", "Pulse")
