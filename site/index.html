@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>National 5 Numeracy revision</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <a class="brand" href="#/"><span class="logo">N5</span><span><strong>Numeracy</strong><small>National 5 · revision</small></span></a>
+    <div class="tools">
+      <span id="tally" class="pill"></span>
+      <button class="btn" id="formulaeBtn" type="button">Formulae</button>
+      <button class="btn" id="themeBtn" type="button" aria-label="Switch light or dark">◐</button>
+    </div>
+  </div>
+  <nav class="wrap" id="nav">
+    <a href="#/">Home</a><a href="#/learn">Learn</a><a href="#/practice">Practice</a><a href="#/gaps">Gap Buster</a><a href="#/test">Test</a><a href="#/assessments">Unit assessments</a><a href="#/gym">Skill Gym</a><a href="#/scaffolds">Scaffolds</a><a href="#/results">Results</a>
+  </nav>
+</header>
+<main class="wrap" id="app"><noscript>This site needs JavaScript switched on.</noscript></main>
+
+<dialog id="formulae">
+  <h2>Formulae and facts</h2>
+  <table>
+    <tbody>
+      <tr><td>Multiplier</td><td>increase: 1 + decimal &nbsp; decrease: 1 − decimal &nbsp; (3.4% up is 1.034; 12% down is 0.88)</td></tr>
+      <tr><td>Appreciation and depreciation</td><td>value = start × multiplier<sup><i>n</i></sup> (<i>n</i> = number of years)</td></tr>
+      <tr><td>Significant figures</td><td>count from the first digit that is not zero</td></tr>
+      <tr><td>Metric</td><td>1 tonne = 1000 kg &nbsp; 1 kg = 1000 g &nbsp; 1 litre = 1000 ml &nbsp; 1 litre of water weighs 1 kg</td></tr>
+      <tr><td>Time</td><td>1 hour = 60 minutes. Ahead = later on the clock; behind = earlier</td></tr>
+      <tr><td>Currency</td><td>pounds to foreign money: × rate &nbsp; foreign money to pounds: ÷ rate</td></tr>
+      <tr><td>Percentage of a fare</td><td>70% of £195 = 0.7 × 195</td></tr>
+      <tr><td>Fractions</td><td>common denominator; the rest = 1 − the fractions</td></tr>
+      <tr><td>Ratio</td><td>add the parts; total ÷ parts = 1 part</td></tr>
+      <tr><td>Expected number</td><td>number of tries × probability</td></tr>
+      <tr><td>BMI</td><td>weight (kg) ÷ height (m)<sup>2</sup></td></tr>
+      <tr><td>Mean</td><td>total ÷ how many values</td></tr>
+      <tr><td>Range</td><td>highest − lowest</td></tr>
+      <tr><td>Pie chart</td><td>fraction = angle ÷ 360 &nbsp; percentage = angle ÷ 360 × 100</td></tr>
+    </tbody>
+  </table>
+  <form method="dialog"><button class="btn primary">Close</button></form>
+</dialog>
+
+<script src="data/bank.js"></script>
+<script src="stubs.js"></script>
+<script src="gaps.js"></script>
+<script src="check.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
