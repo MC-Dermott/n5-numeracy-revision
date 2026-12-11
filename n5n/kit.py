@@ -95,6 +95,18 @@ def YN(text, yes, steps=(), sol=(), wrong=()):
     return Q(text, "Yes" if yes else "No", steps, sol, wrong, opts=["Yes", "No"])
 
 
+def M(generic, illustrative, tags="1.2", needs=(0,), form=None):
+    """One mark in the SQA marking scheme. tags: assessment standards this mark counts towards, e.g. "1.2" or ("1.2", "1.1£").
+    1.1£ / 1.1T / 1.1M = notation for money / time / measurement. 1.4C / 1.4M = interpreting a calculation / a measurement.
+    needs: the answer parts that must be right for the app to tick this mark itself (the pupil can always tick or untick).
+    form: the graphical form, for 2.1 marks (table, stem, bar, pie)."""
+    tags = [tags] if isinstance(tags, str) else list(tags)
+    d = {"g": generic, "i": illustrative, "t": tags, "o": 2 if any(t.startswith("2.") for t in tags) else 1, "needs": list(needs)}
+    if form:
+        d["f"] = form
+    return d
+
+
 def pick(seq):
     return random.choice(seq)
 

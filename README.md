@@ -36,11 +36,17 @@ Everything is in `n5n/` (standard library Python only):
 Question wording rules: SQA-type generic contexts, "they" not "he/she".
 Money, time and decimal answers are checked by `check.js` (it accepts £, units and `07:30` / `0730`).
 
-## Unit assessments (made up)
-`n5n/assessments.py` lists three papers (A, B, C), each 11 questions in the SQA pattern (appreciation, weights and a van load, currency, a train journey with fares,
-blood pressure dials, fractions, ratio prices and takings, probability, back-to-back stem and leaf, a component bar chart, a pie chart). Fixed seeds, so a paper
-never changes. Questions 1 to 7 count for Outcome 1 and 8 to 11 for Outcome 2; each answer box is one mark. The result page shows the score for each outcome
-against the pass guide of about two-thirds. About 60 minutes, calculator allowed.
+## Unit assessments (made up) and SQA marking
+`n5n/assessments.py` lists three papers (A, B, C), each 11 questions in the SQA pattern. B and C change some questions but keep the same mark structure.
+The marking follows the SQA H225 75 marking instructions (`UASN5NumeracyPackage1AUnitByUnit.pdf`):
+- Every generator used in a paper returns `marks`: one entry per mark, with the generic wording, an illustrative answer built from the question's own numbers,
+  the assessment standards it counts towards (`1.1£`, `1.1T`, `1.1M`, `1.2`, `1.3`, `1.4C`, `1.4M`, `1.5`, `2.1`, `2.2`, `2.3`), and `needs` (the answer parts that must be right for the app to tick it).
+- Outcome 1 = 29 marks + 3 notation marks (money, time and measurement count once each) = 32, threshold 20. Outcome 2 = 9 marks, threshold 6.
+  `tests/test_site.js` checks that every paper adds up to 29 and 9 and has all the standards and three graph types.
+- After "Finish and mark" the app ticks the marks whose answers are right. The pupil or teacher ticks any others from the written working (method and follow-through marks).
+  The result page shows both outcomes against the thresholds, each assessment standard against its requirement (1.2 at least half, 2.1 at least 3 of 5 from three graph types, 2.2 two-thirds ...),
+  and marks per question. An outcome is met by the threshold or by meeting all its standards.
+About 60 minutes, calculator allowed.
 
 ## Scaffolds
 The **Scaffolds** page is the N5 site's own (`scaffolds.html`, copied by `export_bank.py` from `../n5-revision-site`). Skill Gym questions get scaffold buttons

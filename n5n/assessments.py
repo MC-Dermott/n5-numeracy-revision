@@ -1,29 +1,20 @@
 """Practice unit assessments (made up for this site, in the style of the SQA National 5 Numeracy unit assessment H225 75).
 
 Each paper has 11 questions in the SQA pattern, drawn from the generators with a fixed seed so every pupil sees the same paper.
-An item is (topic, skill, outcome). Outcome 1 = money, time and measurement (questions 1 to 7).
-Outcome 2 = graphs and probability (questions 8 to 11). Every part is worth one mark in the app.
-The pass guide is about two-thirds of the marks in each outcome. Calculator allowed.
+An item is (topic, skill). The marks follow the SQA marking instructions for H225 75: each generator used here carries a list of marks
+(`marks`) with their assessment standards. Each paper adds up to 29 + 3 marks for Outcome 1 and 9 for Outcome 2, with the SQA thresholds
+(20 out of 32 and 6 out of 9). Calculator allowed.
 """
-O1, O2 = 1, 2
 PAPER_A = [
-    ("Appreciation and Depreciation", "Significant Figures (Appreciation and Depreciation)", O1), ("Weights, Volumes and Loads", "Can the Van Take It?", O1),
-    ("Currency", "Changing Back to Pounds", O1), ("Costs from Tables", "Journey Time and Fares", O1), ("Health Charts", "Blood Pressure", O1),
-    ("Fractions", "What Fraction Is Left?", O1), ("Ratio", "Prices and Takings (Exam Style)", O1), ("Probability", "More or Less Than Expected?", O2),
-    ("Stem and Leaf Diagrams", "Back-to-Back Stem and Leaf", O2), ("Bar Charts", "Component Bar Charts", O2), ("Pie Charts", "Finding One Segment from Another", O2),
+    ("Appreciation and Depreciation", "Significant Figures (Appreciation and Depreciation)"), ("Weights, Volumes and Loads", "Can the Van Take It?"),
+    ("Currency", "Changing Back to Pounds"), ("Costs from Tables", "Journey Time and Fares"), ("Health Charts", "Blood Pressure"),
+    ("Fractions", "What Fraction Is Left?"), ("Ratio", "Prices and Takings (Exam Style)"), ("Probability", "More or Less Than Expected?"),
+    ("Stem and Leaf Diagrams", "Back-to-Back Stem and Leaf"), ("Bar Charts", "Component Bar Charts"), ("Pie Charts", "Finding One Segment from Another"),
 ]
-PAPER_B = [
-    ("Appreciation and Depreciation", "Depreciation", O1), ("Weights, Volumes and Loads", "Can the Van Take It?", O1),
-    ("Currency", "Changing Back to Pounds", O1), ("Costs from Tables", "Family Fares", O1), ("Health Charts", "Body Mass Index", O1),
-    ("Fractions", "How Many Is the Rest?", O1), ("Ratio", "Prices and Takings (Exam Style)", O1), ("Probability", "More or Less Than Expected?", O2),
-    ("Stem and Leaf Diagrams", "Back-to-Back Stem and Leaf", O2), ("Bar Charts", "Component Bar Charts: Justify", O2), ("Pie Charts", "Pie Chart from the Total", O2),
-]
-PAPER_C = [
-    ("Appreciation and Depreciation", "Significant Figures (Appreciation and Depreciation)", O1), ("Weights, Volumes and Loads", "Can the Van Take It?", O1),
-    ("Currency", "Changing Back to Pounds", O1), ("Costs from Tables", "Journey Time and Fares", O1), ("Health Charts", "Blood Pressure", O1),
-    ("Fractions", "What Fraction Is Left?", O1), ("Ratio", "Prices and Takings (Exam Style)", O1), ("Probability", "More or Less Than Expected?", O2),
-    ("Stem and Leaf Diagrams", "Back-to-Back Stem and Leaf", O2), ("Bar Charts", "Component Bar Charts", O2), ("Pie Charts", "Finding One Segment from Another", O2),
-]
+# B and C keep the same mark structure (the SQA thresholds depend on it) but change some of the questions
+PAPER_B = [("Appreciation and Depreciation", "Depreciation") if k == 0 else ("Fractions", "How Many Is the Rest?") if k == 5 else ("Pie Charts", "Pie Chart from the Total") if k == 10 else it
+           for k, it in enumerate(PAPER_A)]
+PAPER_C = list(PAPER_A)
 
 UNIT = "National 5 Numeracy"
 NOTE = "A calculator is allowed. Show your working on paper. Where the question asks you to justify, choose Yes/No (or More/Less) and check your working in the answer."
@@ -33,4 +24,5 @@ PAPERS = [
     ("practice", "Practice Unit Assessment", "B", UNIT, PAPER_B, 60, True, NOTE),
     ("practice", "Practice Unit Assessment", "C", UNIT, PAPER_C, 60, True, NOTE),
 ]
-PASS = 2 / 3
+# SQA thresholds: Outcome 1 = 29 marks + 3 marks for notation (money, time, measurement, counted once each); Outcome 2 = 9 marks
+SQA = {"o1": 20, "o1max": 32, "o2": 6, "o2max": 9}

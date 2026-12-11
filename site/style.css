@@ -286,3 +286,6 @@ figure .drawing{font-size:17px}figure .drawing .hi{font-size:20px}
 .pill.hard{background:var(--warn-bg);color:var(--warn);font-weight:800}
 .ppq-row{display:flex;align-items:center;gap:14px;margin-bottom:8px;padding:10px 14px}.ppq-row strong{flex:1}.ppq-row input{width:22px;height:22px}
 .outcomes{list-style:none;padding:0;margin:8px 0 16px}.outcomes li{padding:8px 12px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--card, transparent)}
+.scheme{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)}.scheme h4{margin:0 0 6px}
+.mk{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}.mk input{margin-top:5px;width:18px;height:18px;flex:none}
+.sqasum table{font-size:14px}.sqasum details{margin:8px 0}

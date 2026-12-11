@@ -42,7 +42,9 @@ def more_or_less():
     ctx = intro.format(p=p) + f" Out of {thou(n)} {what}, {actual} {past}."
     return Multi(ctx, [("(a)", Qx(f"Calculate how many of the {thou(n)} {what} you would expect to {inf}.", e, [], [f"Expected number = {thou(n)} × {p} = {e}"], [(rnd(n / p, 0), "multiply the number by the probability.")])),
                        ("(b)", Q("Is the actual number more or less than expected?", "More" if more else "Less", [],
-                                 [f"Expected = {e}. Actual = {actual}.", f"{actual} is {'more' if more else 'less'} than {e}, so it is <strong>{'more' if more else 'less'} than expected</strong>."], [], opts=["More", "Less"]))])
+                                 [f"Expected = {e}. Actual = {actual}.", f"{actual} is {'more' if more else 'less'} than {e}, so it is <strong>{'more' if more else 'less'} than expected</strong>."], [], opts=["More", "Less"]))]) | {
+        "marks": [M("Start to calculate the expected number (1.2)", f"{thou(n)} × {p}", "1.2", (0,)),
+                  M("Valid statement (2.3)", f"{'More' if more else 'Less'}, you would expect {e} {what}", "2.3", (1,))]}
 
 
 def prob_results():
@@ -147,7 +149,9 @@ def sl_compare():
                                   [f"Total = {sum(before)}", f"Mean = {sum(before)} ÷ {n} = <strong>{mb}</strong>"], [(sum(before), f"divide the total by {n}.")])),
                        ("(c)", YN(f"The mean value after the {prog} was {fnum(ma, 1)} {unit}. Did the {prog} improve the results? ({'a higher' if hb else 'a lower'} value is better)", improved, [],
                                   [f"Mean before = {mb}. Mean after = {fnum(ma, 1)}.", f"{fnum(ma, 1)} is {'higher' if ma > mb else 'lower'} than {mb}, and {'higher' if hb else 'lower'} is better.",
-                                   f"<strong>{'Yes' if improved else 'No'}</strong>: the {prog} {'improved' if improved else 'did not improve'} the results."], []))])
+                                   f"<strong>{'Yes' if improved else 'No'}</strong>: the {prog} {'improved' if improved else 'did not improve'} the results."], []))]) | {
+        "marks": [M("Extract from the diagram (2.1)", f"{hi_v}", "2.1", (0,), "stem"), M("Calculate the mean (1.2)", f"{mb}", "1.2", (1,)),
+                  M("Make and justify a decision (2.2)", f"The mean went {'up' if ma > mb else 'down'} from {mb} to {fnum(ma, 1)}, so the {prog} {'has' if improved else 'has not'} improved the results", "2.2", (2,))]}
 
 
 # =============================================================== Bar charts
@@ -245,17 +249,27 @@ def comp_read():
     if col.count(max(col)) > 1:
         raise Skip
     k = col.index(max(col))
-    # which two regions share a value
-    for jj in range(4):
+    least = random.random() < 0.6
+    score = [r[0] + r[1] for r in rows] if least else [r[2] + r[3] for r in rows]
+    w = score.index(max(score))
+    what, lab = ("least well off", "below £20 000") if least else ("best off", "£20 000 or more")
+    for jj in range(4):                     # which two regions share a value
         c = [rows[i][jj] for i in range(3)]
         for v in set(c):
             if c.count(v) == 2:
                 two = [REGIONS[i][-1] for i in range(3) if c[i] == v]
-                return Multi(pic, [("(a)", Q(f"Which region had the highest percentage earning {BRACKETS[j].lower() if BRACKETS[j][0] == 'L' else BRACKETS[j]}?", f"Region {'ABC'[k]}",
-                                              [], [f"Read the height of that part of each bar: {', '.join(f'{REGIONS[i]} {col[i]}%' for i in range(3))}.", f"<strong>Region {'ABC'[k]}</strong>"], [], opts=REGIONS)),
-                                   ("(b)", Q(f"Which two regions had {v}% of their population earning {BRACKETS[jj].lower() if BRACKETS[jj][0] == 'L' else BRACKETS[jj]}?", f"Region {two[0]} and Region {two[1]}",
-                                             [], [f"The part of each bar for this bracket: {', '.join(f'{REGIONS[i]} {c[i]}%' for i in range(3))}.", f"<strong>Region {two[0]} and Region {two[1]}</strong>"], [],
-                                             opts=["Region A and Region B", "Region A and Region C", "Region B and Region C"]))])
+                nm = lambda b: b.lower() if b[0] == "L" else b
+                d = Multi(pic, [("(a)", Q(f"Which region had the highest percentage earning {nm(BRACKETS[j])}?", f"Region {'ABC'[k]}",
+                                          [], [f"Read the size of that part of each bar: {', '.join(f'{REGIONS[i]} {col[i]}%' for i in range(3))}.", f"<strong>Region {'ABC'[k]}</strong>"], [], opts=REGIONS)),
+                                ("(b)", Q(f"Which two regions had {v}% of their population earning {nm(BRACKETS[jj])}?", f"Region {two[0]} and Region {two[1]}",
+                                          [], [f"The part of each bar for this bracket: {', '.join(f'{REGIONS[i]} {c[i]}%' for i in range(3))}.", f"<strong>Region {two[0]} and Region {two[1]}</strong>"], [],
+                                          opts=["Region A and Region B", "Region A and Region C", "Region B and Region C"])),
+                                ("(c)", Q(f"In which region is the population {what}? Use the chart to justify your answer.", f"Region {'ABC'[w]}", [],
+                                          [f"Add the percentages earning {lab}:"] + [f"{REGIONS[i]}: {score[i]}%" for i in range(3)] + [f"The biggest is {REGIONS[w]}, so the population in <strong>{REGIONS[w]}</strong> is {what}."], [], opts=REGIONS))])
+                d["marks"] = [M("Extract data (2.1)", f"Region {'ABC'[k]}", "2.1", (0,), "bar"), M("Extract data (2.1)", f"Region {two[0]} and Region {two[1]}", "2.1", (1,), "bar"),
+                              M("Extract data and compare the regions (2.2)", "Evidence of comparing the regions", "2.2", (2,)),
+                              M("Communication (2.2 and 1.1 £)", f"{REGIONS[w]}, as {score[w]}% of the population earn {lab}: this is a higher percentage than in the other regions", ("2.2", "1.1£"), (2,))]
+                return d
     raise Skip
 
 
@@ -310,8 +324,12 @@ def pie_other():
         a_k, a_j = int(round(angs[k])), int(round(angs[j]))
         steps = [(f"{cats[k]} is {a_k}°. Work out 1° ({given} ÷ {a_k})", rnd(given / a_k, 4)), (f"{cats[j]} is {a_j}°", ans)]
         sol = [f"{a_k}° = {given} {unit}", f"1° = {given} ÷ {a_k} = {fnum(given / a_k, 4)}", f"{cats[j]} = {a_j} × {fnum(given / a_k, 4)} = <strong>{ans}</strong>"]
-    return Qx(f"The pie chart shows {ctx}. There are {given} in the {cats[k]} segment. Calculate the number in the {cats[j]} segment.{pic}", ans, steps, sol,
+    q = Qx(f"The pie chart shows {ctx}. There are {given} in the {cats[k]} segment. Calculate the number in the {cats[j]} segment.{pic}", ans, steps, sol,
               [(rnd(given * pcts[j] / 100, 2), f"the {cats[k]} are not the whole group. Compare the two segments.")])
+    uk, uj = (f"{pcts[k]}%", f"{pcts[j]}%") if use_pct else (f"{int(round(angs[k]))}°", f"{int(round(angs[j]))}°")
+    q["marks"] = [M("Extract data from the pie chart (2.1)", f"Evidence of {uk} and {uj}", "2.1", (0,), "pie"), M("Start to use proportion (1.2)", f"{given} ÷ {uk[:-1]}", "1.2", (0,)),
+                  M("Complete the calculation (1.2)", str(ans), "1.2", (0,))]
+    return q
 
 
 def pie_total():
@@ -333,10 +351,13 @@ def pie_total():
     else:
         raise Skip
     ans = total * angs[k] // 360
-    return Qx(f"The pie chart shows {ctx}. A total of {total} {unit} were counted. How many were in the {cats[k]} segment?" + pie_svg(angs, cats, "Pie chart", show_angle=[k]), ans,
+    q = Qx(f"The pie chart shows {ctx}. A total of {total} {unit} were counted. How many were in the {cats[k]} segment?" + pie_svg(angs, cats, "Pie chart", show_angle=[k]), ans,
               [("What fraction of the circle? Angle ÷ 360", f"{angs[k]}/360"), (f"{angs[k]}/360 of {total}", ans)],
               [f"Fraction = {angs[k]}/360", f"{angs[k]} ÷ 360 × {total} = <strong>{ans}</strong>"],
               [(rnd(total * angs[k] / 100, 2), "the whole circle is 360°, so divide by 360."), (angs[k], "that is the angle. Work out its fraction of the total.")])
+    q["marks"] = [M("Extract data from the pie chart (2.1)", f"Evidence of {angs[k]}°", "2.1", (0,), "pie"), M("Start to use proportion (1.2)", f"{angs[k]}/360 × {total}", "1.2", (0,)),
+                  M("Complete the calculation (1.2)", str(ans), "1.2", (0,))]
+    return q
 
 
 def pie_percent():

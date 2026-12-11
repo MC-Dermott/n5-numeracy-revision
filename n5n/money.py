@@ -72,7 +72,12 @@ def _compound(dep, how):
               f"each year the {fnum(p)}% is taken from the new value, not the starting value. Use {fnum(m, 4)} to the power {yrs}.")]
     if how in ("sf2", "sf3"):
         wrong.append((rnd(val, 2), f"the question asks for {tail}."))
-    return Qx(text, ans, steps, sol, wrong, tol=0.005 if how == "penny" else 0)
+    fin = money2(ans) if how == "penny" else money(ans)
+    q = Qx(text, ans, steps, sol, wrong, tol=0.005 if how == "penny" else 0)
+    q["marks"] = [M("Multiplying factor (1.2)", f"... × {fnum(m, 4)}"), M(f"Power of {yrs} (1.2)", f"... × {fnum(m, 4)}<sup>{yrs}</sup>"),
+                  M("Calculate (1.2)", f"{money(v)} × {fnum(m, 4)}<sup>{yrs}</sup> = {money2(val)}..."), M(f"Round {tail} (1.2 and 1.1 £)", fin, ("1.2", "1.1£"))]
+    q["mnote"] = "Repeated percentage calculations are also acceptable for marks 1 to 3."
+    return q
 
 
 def appreciation():
@@ -142,7 +147,7 @@ def _order(ask_van):
     ok = tot_kg <= lim * 1000
     ctx = intro + f" The company's delivery van can take a maximum load of {fnum(lim)} tonne{'s' if lim != 1 else ''}."
     diff = abs(tot_kg - lim * 1000)
-    return Multi(ctx, [
+    q = Multi(ctx, [
         ("(a)", Qx("Calculate the total weight of the order, in kilograms.", tot_kg, steps, sol, wrong, tol=0.005)),
         ("(b)", YN("Can the whole order be delivered in one van load?", ok, [],
                    [f"{fnum(lim)} tonne{'s' if lim != 1 else ''} = {fnum(lim)} × 1000 = {thou(lim * 1000)} kg",
@@ -150,6 +155,12 @@ def _order(ask_van):
                     f"<strong>{'Yes' if ok else 'No'}</strong>: the order is {fnum(diff, 3)} kg {'under' if ok else 'over'} the limit."],
                    [])),
     ])
+    q["marks"] = [M("Starts to find the total weight of 1 tray of drinks (1.2)", f"{n} × ({ml} + {e})"),
+                  M("Finds the weight of 1 tray of drinks in kg (1.2, 1.1 kg)", f"... = {thou(tray_g)} g = {fnum(tray_g / 1000, 3)} kg", ("1.2", "1.1M")),
+                  M("Finds the weight of the order and makes a valid conclusion (1.5 and 1.1 kg)",
+                    f"{trays} × {fnum(tray_g / 1000, 3)} = {fnum(tot_kg, 3)} kg {'<' if ok else '>'} {thou(lim * 1000)} kg, so {'it can' if ok else 'it cannot'} be delivered in one van load",
+                    ("1.5", "1.1M"), (0, 1))]
+    return q
 
 
 def tray_order():
@@ -285,7 +296,7 @@ def exchange_back():
         raise Skip
     ans = rnd(ch / rate, 2)
     who = name()
-    return Qx(f"{who} went on holiday to {c}. They took {thou(start)} {cur} to spend and spent an average of {thou(each)} {cur} on each of the {days} days of the holiday. "
+    q = Qx(f"{who} went on holiday to {c}. They took {thou(start)} {cur} to spend and spent an average of {thou(each)} {cur} on each of the {days} days of the holiday. "
               f"On coming home, they changed the {cur} they had left back into pounds sterling. The bank would only change money in multiples of 10 {cur}. "
               f"£1 = {fnum(rate)} {cur}. How much, in pounds sterling, will they get? Give your answer to the nearest penny.", ans,
               [(f"Spent: {days} × {each}", spent), (f"Left: {start} − {spent}", left), ("Changed (multiple of 10)", ch), (f"Pounds: {ch} ÷ {fnum(rate)}", ans)],
@@ -293,6 +304,9 @@ def exchange_back():
                f"Change {thou(ch)} {cur} (a multiple of 10)", f"{thou(ch)} ÷ {fnum(rate)} = {fnum(ch / rate, 4)}", f"<strong>{money2(ans)}</strong> (to the nearest penny)"],
               [(rnd(left / rate, 2), f"the bank only changes multiples of 10 {cur}. Round the {thou(left)} DOWN to {thou(ch)} first."),
                (rnd((ch + 10) / rate, 2), "you rounded UP to a multiple of 10. You cannot change more than you have."), (rnd(ch * rate, 2), "you are going back to pounds: divide by the rate.")], tol=0.005)
+    q["marks"] = [M("Calculate the amount spent (1.2)", f"{thou(spent)} {cur}"), M("Calculate the amount left and rounding (1.2)", f"{thou(left)} and {thou(ch)} {cur}"),
+                  M("Start to convert (1.2)", f"{thou(ch)} ÷ {fnum(rate)}"), M("Complete and rounding (1.1 £, 1.5)", f"£{fnum(ch / rate, 4)}... and {money2(ans)}", ("1.5", "1.1£"))]
+    return q
 
 
 # =============================================================== Time and time zones

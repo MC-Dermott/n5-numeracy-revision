@@ -70,20 +70,32 @@ def _fares_parts(train=None, dest=None):
         ("", YN("Have they budgeted enough for their travel costs?", enough, [],
                 [f"Total cost = {money2(total)}. Budget = {money(budget)}.", f"<strong>{'Yes' if enough else 'No'}</strong>: {money(budget)} is {'more' if enough else 'less'} than {money2(total)}, "
                  f"so they are {money2(abs(budget - total))} {'over budget' if not enough else 'under budget'}.".replace("over budget", "short").replace("under budget", "to spare")], []))]
-    return ctx, parts
+    info = dict(fare=fare, adults=adults, kids=kids, pc=pc, ins=ins, fee=fee, tickets=tickets, insur=insur, total=total, budget=budget, enough=enough)
+    return ctx, parts, info
+
+
+def _fare_marks(i, t):
+    """The four marks of the SQA fares question. t = index of the 'cost of the tickets' part."""
+    return [M("Chose the correct price per adult (2.1 and 1.1 £)", f"Evidence of {money2(i['fare'])}", ("2.1", "1.1£"), (t,), "table"),
+            M("Find the total ticket price (1.2)", f"{i['adults']} × {money2(i['fare'])} + {i['kids']} × {i['pc']}% of {money2(i['fare'])} = {money2(i['tickets'])}", "1.2", (t,)),
+            M("Find the total price of the insurance and the credit card fee (1.2)", f"{money2(i['insur'])} + {money2(i['fee'])} = {money2(i['insur'] + i['fee'])}", "1.2", (t + 1,)),
+            M("Total cost and explanation about whether they can afford it (1.4 C)",
+              f"{'Yes' if i['enough'] else 'No'}: {money2(i['total'])} {'<' if i['enough'] else '>'} {money(i['budget'])}", "1.4C", (t + 2, t + 3))]
 
 
 WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
 
 
 def family_fares():
-    ctx, parts = _fares_parts()
-    return Multi(ctx, [(f"({'abcd'[i]})", q) for i, (_, q) in enumerate(parts)])
+    ctx, parts, info = _fares_parts()
+    d = Multi(ctx, [(f"({'abcd'[i]})", q) for i, (_, q) in enumerate(parts)])
+    d["marks"] = _fare_marks(info, 0)
+    return d
 
 
 def journey_and_fares():
     city = pick(["Paris", "Brussels"])
-    ctx, parts = _fares_parts(True, city)
+    ctx, parts, info = _fares_parts(True, city)
     z = 1
     dur = random.randrange(130, 200, 5)
     dep = random.randrange(21 * 60, 23 * 60 + 30, 5)
@@ -94,7 +106,10 @@ def journey_and_fares():
            [(f"Time in {city} changed to British time: {clock(arr)} − 1 hour", clock(arr_home))],
            [f"{city} time {clock(arr)} is {clock(arr_home)} British time.", f"{clock(dep)} to {clock(arr_home)} = <strong>{hm(dur)}</strong>"],
            [(hm((arr - dep) % 1440), "the clocks are one hour apart. Change one time first.")], dur=True)
-    return Multi(ctx, [("(a)", a)] + [(f"({'bcde'[i]})", q) for i, (_, q) in enumerate(parts)])
+    d = Multi(ctx, [("(a)", a)] + [(f"({'bcde'[i]})", q) for i, (_, q) in enumerate(parts)])
+    d["marks"] = [M("Start to work out the journey time and take the time difference into account (1.2, 1.1 time)", f"{city} time {clock(arr)} is {clock(arr_home)} in Britain", ("1.2", "1.1T"), (0,)),
+                  M("Complete the calculation (1.2, 1.1 time)", hm(dur), ("1.2", "1.1T"), (0,))] + _fare_marks(info, 1)
+    return d
 
 
 def _hotels():
@@ -236,7 +251,9 @@ def blood_pressure():
            "Healthy": "Both readings are in the healthy range."}[cat]
     return Multi(ctx, [("(a)", Qx("Write down the systolic reading, in mmHg.", sys_, [], [f"The needle points to {sys_}."], tol=2.2)),
                        ("(b)", Qx("Write down the diastolic reading, in mmHg.", dia, [], [f"The needle points to {dia}."], tol=2.2)),
-                       ("(c)", Q(f"What does this tell {who} about their blood pressure?", cat, [], [f"Systolic {sys_}, diastolic {dia}.", why, f"<strong>{cat} blood pressure</strong>."], [], opts=["Low", "Healthy", "High"]))])
+                       ("(c)", Q(f"What does this tell {who} about their blood pressure?", cat, [], [f"Systolic {sys_}, diastolic {dia}.", why, f"<strong>{cat} blood pressure</strong>."], [], opts=["Low", "Healthy", "High"]))]) | {
+        "marks": [M("Read from the scale (1.3)", f"Systolic pressure = {sys_} mmHg", "1.3", (0,)), M("Read from the scale (1.3)", f"Diastolic pressure = {dia} mmHg", "1.3", (1,)),
+                  M("Explain the blood pressure (1.4 M)", f"{cat} blood pressure. {why}", "1.4M", (2,))]}
 
 
 def bmi():
@@ -335,7 +352,8 @@ def frac_rest():
              [f"{_fr(a_)} = {int(a2)}/{lcd} and {_fr(c_)} = {int(c2)}/{lcd}", f"{int(a2)}/{lcd} + {int(c2)}/{lcd} = {int(a2 + c2)}/{lcd}" + (f" = {_fr(s)}" if s.denominator != lcd else ""),
               f"1 − {_fr(s)} = <strong>{_fr(rest)}</strong>"],
              [(_fr(s), f"that is the fraction who chose {opts[0]} or {opts[1]}. Take it away from 1."),
-              (f"{a_.numerator + c_.numerator}/{a_.denominator + c_.denominator}", "do not add the tops and bottoms. Use a common denominator.")])
+              (f"{a_.numerator + c_.numerator}/{a_.denominator + c_.denominator}", "do not add the tops and bottoms. Use a common denominator.")]) | {
+        "marks": [M("Calculate the sum of the fractions (1.2)", f"{_fr(a_)} + {_fr(c_)} = {_fr(s)}"), M("Subtract from 1 correctly (1.2)", f"1 − {_fr(s)} = {_fr(rest)}")]}
 
 
 def frac_add():
@@ -359,7 +377,8 @@ def frac_how_many():
     return Q(f"There are {n} {who} in {where}. {_fr(a_)} of the {who} chose {opts[0]} and {_fr(c_)} chose {opts[1]}. The rest chose {opts[2]}. How many {who} chose {opts[2]}?", ans,
              [("Fraction who chose " + opts[2] + " (1 − the two fractions)", _fr(rest)), (f"{_fr(rest)} of {n}", ans)],
              [f"Fraction for {opts[2]} = 1 − {_fr(a_)} − {_fr(c_)} = {_fr(rest)}", f"{n} ÷ {rest.denominator} × {rest.numerator} = <strong>{ans}</strong>"],
-             [(int(a_ * n + c_ * n), f"that is the number who chose {opts[0]} or {opts[1]}. Take it away from {n}.")])
+             [(int(a_ * n + c_ * n), f"that is the number who chose {opts[0]} or {opts[1]}. Take it away from {n}.")]) | {
+        "marks": [M("Find the fraction who are left (1.2)", f"1 − {_fr(a_)} − {_fr(c_)} = {_fr(rest)}"), M("Find the number of pupils (1.2)", f"{_fr(rest)} of {n} = {ans}")]}
 
 
 # =============================================================== Ratio
@@ -418,11 +437,16 @@ def seats_exam():
     one = n // sum(sr)
     ctx2 = ctx + f" The ratio of the number of each grade sold was A : B : C = {':'.join(map(str, sr))}. A sell-out crowd bought all {thou(n)} {kind}."
     sol = [f"Grade C = {pr[2]} part{'s' if pr[2] > 1 else ''} = {money(cheapest)}", f"1 part = {money(cheapest)} ÷ {pr[2]} = {money(pp)}"]
-    return Multi(ctx2, [("(a)", Qx("What is the price of a grade A seat?", prices[0], [], sol + [f"Grade A = {pr[0]} × {money(pp)} = <strong>{money(prices[0])}</strong>"], [])),
+    d = Multi(ctx2, [("(a)", Qx("What is the price of a grade A seat?", prices[0], [], sol + [f"Grade A = {pr[0]} × {money(pp)} = <strong>{money(prices[0])}</strong>"], [])),
                         ("(b)", Qx("What is the price of a grade B seat?", prices[1], [], sol + [f"Grade B = {pr[1]} × {money(pp)} = <strong>{money(prices[1])}</strong>"], [])),
                         ("(c)", Qx("Calculate the total amount taken in ticket sales.", takings, [],
                                    [f"Parts = {sum(sr)}, 1 part = {thou(n)} ÷ {sum(sr)} = {thou(one)}", f"A: {thou(seats[0])}, B: {thou(seats[1])}, C: {thou(seats[2])}",
                                     f"{thou(seats[0])} × {money(prices[0])} + {thou(seats[1])} × {money(prices[1])} + {thou(seats[2])} × {money(prices[2])} = <strong>{money(takings)}</strong>"], [], tol=0.5))])
+    d["marks"] = [M("Starts to use the ratio to find the ticket prices (1.2)", f"Evidence of {pr[0]} × {money(pp)} or {pr[1]} × {money(pp)}", "1.2", (0,)),
+                  M("Finds the ticket prices correctly (1.2 and 1.1 £)", f"{money(prices[2])}, {money(prices[1])}, {money(prices[0])}", ("1.2", "1.1£"), (0, 1)),
+                  M("Calculate how many of each type of seat (1.2)", f"{thou(seats[0])} type A, {thou(seats[1])} type B, {thou(seats[2])} type C", "1.2", (2,)),
+                  M("Calculate the total amount taken in ticket sales (1.2 and 1.1 £)", f"{thou(seats[0])} × {money(prices[0])} + {thou(seats[1])} × {money(prices[1])} + {thou(seats[2])} × {money(prices[2])} = {money(takings)}", ("1.2", "1.1£"), (2,))]
+    return d
 
 
 def ratio_share3():

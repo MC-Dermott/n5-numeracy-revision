@@ -589,7 +589,8 @@
   function assessments() {
     app.innerHTML = `<h1>Unit assessments</h1>
       <p class="soft">Practice papers in the style of the SQA National 5 Numeracy unit assessment. Each one has 11 questions, a timer and no help. A calculator is allowed.
-      Outcome 1 is money, time and measurement. Outcome 2 is graphs and probability. The pass guide is about two-thirds of the marks in each outcome.</p>`;
+      Outcome 1 is money, time and measurement. Outcome 2 is graphs and probability. Marking follows the SQA marking instructions: one mark for each step of the working, and you need 20 out of 32 for Outcome 1 and 6 out of 9 for Outcome 2.
+      After you finish, tick the marks your working earned. The app ticks the marks for any answers it can see are right</p>`;
     for (const u of [...new Set(PAPERS.map(p => p.unit))]) {
       add(app, "h2", {}, esc(u));
       const grid = add(app, "div", {class: "grid"});
@@ -607,7 +608,7 @@
 
   function startPaper(p) {
     const questions = p.ids.map(id => BYID[id].q);
-    runPaper(questions, p.mins, "Unit assessment: " + p.title + " " + p.version, {tools: !p.calc, title: `${p.title} · ${p.version}`, note: p.note, oc: p.oc});
+    runPaper(questions, p.mins, "Unit assessment: " + p.title + " " + p.version, {tools: !p.calc, title: `${p.title} · ${p.version}`, note: p.note});
   }
 
   function practice() {
@@ -857,7 +858,7 @@
 
   /* Sits a list of questions against the clock. opts: {tools: show scaffold buttons, title, note}. */
   function runPaper(questions, mins, kind, opts) {
-    test = {questions, answers: {}, kind, ends: Date.now() + mins * 60000, oc: opts.oc};
+    test = {questions, answers: {}, kind, ends: Date.now() + mins * 60000};
     app.innerHTML = "";
     if (opts.title) add(app, "h1", {}, esc(opts.title));
     if (opts.note) add(app, "p", {class: "soft"}, esc(opts.note));
@@ -873,6 +874,7 @@
       const card = add(app, "article", {class: "card q"});
       header(card, q, i + 1);
       card.querySelector(".head .row").remove();      // no skill name or flag in a test
+      if (q.marks) add(card.querySelector(".head"), "span", {class: "pill", style: "margin-left:8px"}, `${q.marks.length} mark${q.marks.length > 1 ? "s" : ""}`);
       if (opts.tools) toolButtons(card, q);
       partsOf(q).forEach((part, j) => {
         if (part.explain) return;
@@ -894,11 +896,75 @@
     window.scrollTo(0, 0);
   }
 
+  /* SQA-style marking of a unit assessment paper. Each question has a list of marks (one per step of the working), each with the
+     assessment standards it counts towards. A mark is ticked by the app when the answer parts it depends on are right; the pupil
+     (or teacher) can tick the others from the working on paper, as follow-through marks are allowed. */
+  const AS_LABEL = {"1.1£": "money", "1.1T": "time", "1.1M": "measurement"};
+  function scoreSQA(questions, partOk, cards, kind) {
+    const S = B.sqa;
+    const ticks = questions.map((q, i) => q.marks.map(m => m.needs.every(j => partOk[i][j])));
+    const entry = store.tests[store.tests.length - 1];
+    const sum = add(app, "div", {class: "sqasum"});
+    const info = add(app, "p", {class: "soft"}, "These marks follow the SQA marking instructions: one mark for each step of the working, not just the final answer. Under each question, tick the marks your working earned. If you made a mistake early on but then used your wrong answer correctly, you can still tick the later marks (follow-through).");
+    const flat = () => questions.flatMap((q, i) => q.marks.map((m, k) => ({m, i, k, on: ticks[i][k]})));
+    function draw() {
+      const all = flat(), has = (x, t) => x.m.t.includes(t);
+      const got = f => all.filter(x => x.on && f(x.m)).length, avail = f => all.filter(x => f(x.m)).length;
+      const cats = Object.keys(AS_LABEL);
+      const nGot = cats.filter(c => all.some(x => x.on && has(x, c))).length, nAvail = cats.filter(c => all.some(x => has(x, c))).length;
+      const o1 = got(m => m.o === 1) + nGot, o2 = got(m => m.o === 2);
+      const rows = [];
+      const row = (code, what, have, of, need, ok) => rows.push(`<tr><td><strong>${code}</strong></td><td>${what}</td><td>${of === "" ? have : `${have} of ${of}`}</td><td>${need}</td><td>${ok ? "✓" : "✗"}</td></tr>`);
+      const tag = t => all.filter(x => has(x, t)), tagOn = t => tag(t).filter(x => x.on);
+      const catsOk = cats.map(c => all.some(x => x.on && has(x, c)));
+      const n12 = tag("1.2").length, n21 = tag("2.1").length, n22 = tag("2.2").length;
+      const forms = new Set(tagOn("2.1").map(x => x.m.f)).size;
+      const res = {
+        "1.1": catsOk.every(Boolean) ? 1 : 0, "1.2": tagOn("1.2").length >= Math.ceil(n12 / 2) ? 1 : 0, "1.3": tagOn("1.3").length >= 1 ? 1 : 0,
+        "1.4": tagOn("1.4C").length >= 1 && tagOn("1.4M").length >= 1 ? 1 : 0, "1.5": tagOn("1.5").length >= 1 ? 1 : 0,
+        "2.1": tagOn("2.1").length >= Math.ceil(n21 * 0.6) && forms >= 3 ? 1 : 0, "2.2": tagOn("2.2").length >= Math.ceil(n22 * 2 / 3) ? 1 : 0, "2.3": tagOn("2.3").length >= 1 ? 1 : 0};
+      row("1.1", "Units and notation: money, time and measurement", cats.map((c, n) => `${AS_LABEL[c]} ${catsOk[n] ? "✓" : "✗"}`).join(", "), "", "one of each", res["1.1"]);
+      row("1.2", "Selecting and carrying out calculations", tagOn("1.2").length, n12, `at least ${Math.ceil(n12 / 2)}`, res["1.2"]);
+      row("1.3", "Reading a scale", tagOn("1.3").length, tag("1.3").length, "at least 1", res["1.3"]);
+      row("1.4", "Interpreting a measurement and a calculation to decide", `${tagOn("1.4M").length + tagOn("1.4C").length}`, tag("1.4M").length + tag("1.4C").length, "one of each", res["1.4"]);
+      row("1.5", "Justifying a decision", tagOn("1.5").length, tag("1.5").length, "at least 1", res["1.5"]);
+      row("2.1", "Extracting data from three different graphs", tagOn("2.1").length, n21, `at least ${Math.ceil(n21 * 0.6)}, from 3 different graphs (you have ${forms})`, res["2.1"]);
+      row("2.2", "Making and justifying decisions from data", tagOn("2.2").length, n22, `at least ${Math.ceil(n22 * 2 / 3)}`, res["2.2"]);
+      row("2.3", "Making and justifying decisions from probability", tagOn("2.3").length, tag("2.3").length, "at least 1", res["2.3"]);
+      const asOk1 = ["1.1", "1.2", "1.3", "1.4", "1.5"].every(c => res[c]), asOk2 = ["2.1", "2.2", "2.3"].every(c => res[c]);
+      const met1 = o1 >= S.o1 || asOk1, met2 = o2 >= S.o2 || asOk2;
+      const perQ = questions.map((q, i) => `<td>${i + 1}</td>`).join(""), perM = questions.map((q, i) => `<td>${ticks[i].filter(Boolean).length}/${q.marks.length}</td>`).join("");
+      sum.innerHTML = `<h1>Outcome 1: ${o1} out of ${S.o1max} · Outcome 2: ${o2} out of ${S.o2max}</h1>
+        <p class="soft">${met1 && met2 ? "That meets the standard for both outcomes." : "Not yet at the standard for both outcomes. Use the table and the topics below to see what to practise."}</p>
+        <ul class="outcomes"><li><strong>Outcome 1</strong> (money, time and measurement): ${o1} out of ${S.o1max}. You need ${S.o1} out of ${S.o1max}. ${met1 ? "✓ Met" : "Not met yet"}.
+        (${o1 - nGot} marks for the working, plus ${nGot} out of ${nAvail} for notation: money, time and measurement count once each.)</li>
+        <li><strong>Outcome 2</strong> (graphs and probability): ${o2} out of ${S.o2max}. You need ${S.o2} out of ${S.o2max}. ${met2 ? "✓ Met" : "Not met yet"}.</li></ul>
+        <details><summary>Each assessment standard</summary><div class="scroll"><table><thead><tr><th>Standard</th><th>What it is</th><th>Your marks</th><th>Needed</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
+        <p class="soft small">An outcome is met if you reach the mark threshold, or if you meet every one of its assessment standards.</p></details>
+        <details><summary>Marks for each question</summary><div class="scroll"><table><thead><tr><th>Question</th>${questions.map((q, i) => `<th>${i + 1}</th>`).join("")}</tr></thead><tbody><tr><td>Marks</td>${perM.replace(/<td>/g, "<td>")}</tr></tbody></table></div></details>`;
+      if (entry) { entry.score = o1 + o2; entry.total = S.o1max + S.o2max; entry.o1 = o1; entry.o2 = o2; save(); tally(); }
+    }
+    questions.forEach((q, i) => {
+      const box = add(cards[i], "div", {class: "scheme"});
+      add(box, "h4", {}, `Marking scheme (${q.marks.length} mark${q.marks.length > 1 ? "s" : ""})`);
+      if (q.mnote) add(box, "p", {class: "soft small"}, esc(q.mnote));
+      q.marks.forEach((m, k) => {
+        const label = add(box, "label", {class: "mk"});
+        const cb = add(label, "input", {type: "checkbox"});
+        cb.checked = ticks[i][k];
+        cb.addEventListener("change", () => { ticks[i][k] = cb.checked; draw(); });
+        add(label, "span", {}, `<strong>${m.g}</strong><br><span class="soft small">e.g. ${m.i}</span>`);
+      });
+    });
+    draw();
+  }
+
   function markTest() {
     stopClock();
-    const {questions, answers, oc} = test;
+    const {questions, answers} = test;
+    const sqa = questions.every(q => q.marks);
+    const partOk = questions.map(() => []);
     let score = 0, total = 0;
-    const outc = {};
     const byTopic = {};
     const cards = questions.map((q, i) => {
       const {t: t0, l: l0} = BYID[q.id];
@@ -912,7 +978,7 @@
         const given = answers[`${q.id}-${j}`] || "";
         const r = mark(given, part, optsFor(q, part));
         total++; score += r.ok ? 1 : 0; all = all && r.ok;
-        if (oc) { const o = outc[oc[i]] = outc[oc[i]] || {r: 0, n: 0}; o.n++; o.r += r.ok ? 1 : 0; }
+        partOk[i][j] = r.ok;
         const s = byTopic[t.id] = byTopic[t.id] || {right: 0, n: 0};
         s.n++; s.right += r.ok ? 1 : 0;
         const wrap = add(card, "div", {class: q.parts ? "part" : ""});
@@ -927,20 +993,13 @@
       store.done[q.id] = all;
       return card;
     });
-    store.tests.push({when: new Date().toISOString().slice(0, 10), score, total, kind: test.kind});
+    const entry = {when: new Date().toISOString().slice(0, 10), score, total, kind: test.kind};
+    store.tests.push(entry);
     store.tests = store.tests.slice(-20);
     save(); tally();
-    const need = n => Math.ceil(n * 2 / 3 - 1e-9);
-    const outcomeName = {1: "money, time and measurement", 2: "graphs and probability"};
-    const bothPass = oc && Object.values(outc).every(o => o.r >= need(o.n));
-    app.innerHTML = `<h1>${score} out of ${total}</h1><p class="soft">${Math.round(100 * score / total)}% on this test.${oc ? (bothPass ? " That is a pass: you reached about two-thirds of the marks in each outcome." : " Not a pass yet: you need about two-thirds of the marks in each outcome. Look at the topics below.") : ""}</p>`;
-    if (oc) {
-      const list = add(app, "ul", {class: "outcomes"});
-      for (const o of Object.keys(outc).sort()) {
-        const {r, n} = outc[o], ok = r >= need(n);
-        add(list, "li", {}, `<strong>Outcome ${o}</strong> (${outcomeName[o]}): ${r} out of ${n}. Pass guide: ${need(n)} out of ${n}. ${ok ? "✓ Reached" : "Not reached yet"}`);
-      }
-    }
+    entry.sqa = sqa;
+    app.innerHTML = `<h1>${score} out of ${total}</h1><p class="soft">${Math.round(100 * score / total)}% of the answers on this test.</p>`;
+    if (sqa) { app.innerHTML = ""; scoreSQA(questions, partOk, cards, test.kind); }
     const weak = Object.entries(byTopic).filter(([, s]) => s.right < s.n);
     if (weak.length) {
       add(app, "h2", {}, "Revise next");

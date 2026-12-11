@@ -164,18 +164,17 @@ def main():
     unit_of = {n: u for u, n, _ in TOPICS}
     papers, held = [], []
     for pid, title, ver, unit, items, mins, calc, note in AS.PAPERS:
-        ids, oc = [], []
-        for k, (topic, skill, outcome) in enumerate(items):
+        ids = []
+        for k, (topic, skill) in enumerate(items):
             q = make_level(unit_of[topic], topic, skill, fn_of[(topic, skill)], seed=f"{pid}{ver}{k}", count=1)[0]
             q["id"] = f"assess-{pid}-{ver}-{k + 1}".lower()
             held.append({"name": f"{title} {ver} Q{k + 1}", "base": skill, "of": slug(unit_of[topic], topic), "noncalc": True, "questions": [q], "exam": False})
             ids.append(q["id"])
-            oc.append(outcome)
-        papers.append({"id": f"{pid}-{ver}".lower(), "title": title, "version": ver, "unit": unit, "mins": mins, "calc": calc, "note": note, "ids": ids, "oc": oc})
+        papers.append({"id": f"{pid}-{ver}".lower(), "title": title, "version": ver, "unit": unit, "mins": mins, "calc": calc, "note": note, "ids": ids})
     topics.append({"id": "unit-assessments", "unit": "National 5 Numeracy", "name": "Unit assessments", "gym": False, "assess": True, "exact": False, "levels": held})
     total += len(held)
     write_tools()
-    bank = {"course": "National 5 Numeracy", "pass": AS.PASS, "topics": topics, "lessons": lessons, "pastPapers": {}, "assessments": papers}
+    bank = {"course": "National 5 Numeracy", "sqa": AS.SQA, "topics": topics, "lessons": lessons, "pastPapers": {}, "assessments": papers}
     out = HERE / "site/data/bank.js"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("window.BANK = " + json.dumps(bank, ensure_ascii=False, separators=(",", ":")) + ";\n")

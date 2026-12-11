@@ -46,7 +46,23 @@ for (const p of BANK.assessments) {
   const ids = new Set(BANK.topics.flatMap(t => t.levels.flatMap(l => l.questions.map(q => q.id))));
   for (const id of p.ids) if (!ids.has(id)) bad.push(`paper ${p.id}: missing question ${id}`);
   if (p.ids.length !== 11) bad.push(`paper ${p.id}: ${p.ids.length} questions, expected 11`);
-  if (!p.oc || p.oc.length !== p.ids.length || !p.oc.includes(1) || !p.oc.includes(2)) bad.push(`paper ${p.id}: outcomes missing`);
+  const all = BANK.topics.flatMap(t => t.levels.flatMap(l => l.questions));
+  const ms = [];
+  for (const id of p.ids) {
+    const q = all.find(x => x.id === id), n = (q.parts || [q]).length;
+    if (!q.marks || !q.marks.length) { bad.push(`paper ${p.id}: ${id} has no marking scheme`); continue; }
+    for (const m of q.marks) {
+      ms.push(m);
+      if (!m.needs.length || m.needs.some(j => j < 0 || j >= n)) bad.push(`paper ${p.id}: ${id} has a mark that needs a missing part`);
+      if (!m.g || !m.i || !m.t.length) bad.push(`paper ${p.id}: ${id} has an incomplete mark`);
+    }
+  }
+  const o1 = ms.filter(m => m.o === 1).length, o2 = ms.filter(m => m.o === 2).length;
+  const notes = new Set(ms.flatMap(m => m.t).filter(t => /^1\.1/.test(t)));
+  if (o1 !== 29 || o2 !== 9) bad.push(`paper ${p.id}: ${o1} marks in Outcome 1 and ${o2} in Outcome 2 (SQA: 29 and 9)`);
+  if (notes.size !== 3) bad.push(`paper ${p.id}: needs notation marks for money, time and measurement`);
+  for (const t of ["1.2", "1.3", "1.4C", "1.4M", "1.5", "2.1", "2.2", "2.3"]) if (!ms.some(m => m.t.includes(t))) bad.push(`paper ${p.id}: no ${t} mark`);
+  if (new Set(ms.filter(m => m.f).map(m => m.f)).size < 3) bad.push(`paper ${p.id}: 2.1 needs three graphical forms`);
 }
 const gymq = BANK.topics.filter(t => t.gym).flatMap(t => t.levels.flatMap(l => l.questions));
 console.log(`${gymq.filter(q => q.tools).length} Skill Gym questions carry scaffold buttons, ${BANK.assessments.length} practice papers`);
