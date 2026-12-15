@@ -45,6 +45,8 @@ for (const lesson of BANK.lessons) for (const s of lesson.sections) for (const [
 for (const p of BANK.assessments) {
   const ids = new Set(BANK.topics.flatMap(t => t.levels.flatMap(l => l.questions.map(q => q.id))));
   for (const id of p.ids) if (!ids.has(id)) bad.push(`paper ${p.id}: missing question ${id}`);
+  const kinds = p.ids.map(id => { const l = BANK.topics.flatMap(t => t.levels).find(l => l.questions.some(q => q.id === id)); return l.of + "|" + l.base; });
+  if (new Set(kinds).size !== kinds.length) bad.push(`paper ${p.id}: repeats a question type`);
   if (p.ids.length !== 11) bad.push(`paper ${p.id}: ${p.ids.length} questions, expected 11`);
   const all = BANK.topics.flatMap(t => t.levels.flatMap(l => l.questions));
   const ms = [];

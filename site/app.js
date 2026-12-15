@@ -865,8 +865,9 @@
     }
   }
 
-  /* One question per topic where possible, from exam-style skills or the harder half of the skills. */
-  function startTest(topics, n, mins, kind) {
+  /* Chooses the test questions. No two questions come from the same skill (question type) unless the test has more questions than skills.
+     Exam-style questions only: the core skills and the non-calculator copies are for practice. Returns [{q, level}]. */
+  function pickTest(topics, n, kind) {
     let order = [];
     if (kind === "Never miss") {        // one question per topic first (higher-mark topics first), then go round again
       const items = NM.filter(i => nmLevels(i).length);
@@ -874,19 +875,28 @@
       while (order.length < n) order = order.concat(nmOrder().map(i => topics[items.indexOf(i)]));
     }
     while (order.length < n) order = order.concat(shuffle(topics));
-    const used = new Set(), questions = [];
-    for (const t of order) {
-      if (questions.length >= n) break;
-      const usual = t.levels.filter(l => !l.noncalc);   // the non-calculator copies are for practice
-      const exam = usual.filter(l => l.exam);
-      const levels = exam.length ? exam : usual.slice(Math.floor(usual.length / 2));
-      const pool = levels.flatMap(l => l.questions).filter(q => !used.has(q.id) && partsOf(q).some(p => !p.explain));
-      if (!pool.length) continue;
-      const q = shuffle(pool)[0];
-      used.add(q.id);
-      questions.push(q);
+    const usedQ = new Set(), usedL = new Set(), picked = [];
+    const examLevels = t => t.levels.filter(l => !l.noncalc && l.kind !== "core");
+    const harder = t => { const u = examLevels(t), e = u.filter(l => l.exam); return e.length ? e : u.slice(Math.floor(u.length / 2)); };
+    /* pass 1: a new skill from the harder half of the topic; pass 2: any new skill; pass 3: only when the test is longer than the number of skills */
+    for (const pass of [1, 2, 3]) {
+      for (const t of order) {
+        if (picked.length >= n) break;
+        const levels = (pass === 1 ? harder(t) : examLevels(t)).filter(l => pass === 3 || !usedL.has(l));
+        const options = levels.flatMap(l => l.questions.filter(q => !usedQ.has(q.id) && partsOf(q).some(p => !p.explain)).map(q => ({q, level: l})));
+        if (!options.length) continue;
+        const pickOne = shuffle(levels.filter(l => options.some(o => o.level === l)))[0];
+        const choice = shuffle(options.filter(o => o.level === pickOne))[0];
+        usedQ.add(choice.q.id); usedL.add(choice.level);
+        picked.push(choice);
+      }
     }
-    runPaper(questions, mins, kind, {});
+    return picked;
+  }
+  window.pickTest = pickTest;   // used by the tests
+
+  function startTest(topics, n, mins, kind) {
+    runPaper(pickTest(topics, n, kind).map(x => x.q), mins, kind, {});
   }
 
   /* Sits a list of questions against the clock. opts: {tools: show scaffold buttons, title, note}. */
