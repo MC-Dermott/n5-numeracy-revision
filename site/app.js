@@ -277,7 +277,7 @@
 
   function learn() {
     app.innerHTML = `<h1>Learn</h1><p class="soft">Read how to do it. Look at an example. Then try one yourself.</p>`;
-    for (const u of [...UNITS, "Number skills"]) {
+    for (const u of [...UNITS, "Numeracy"]) {
       add(app, "h2", {}, u);
       const grid = add(app, "div", {class: "grid"});
       for (const lesson of B.lessons.filter(x => x.unit === u)) {
@@ -378,7 +378,8 @@
 
   /* Buttons for the multiplication and division scaffolds: the pupil types in the numbers. */
   const TOOLS = {multiply: {label: "× Multiplication scaffold", h: 520}, divide: {label: "÷ Division scaffold", h: 460},
-    add: {label: "+ Chimney sum: adding", h: 520}, subtract: {label: "− Chimney sum: subtracting", h: 520}, round: {label: "Rounding number line", h: 480}};
+    add: {label: "+ Chimney sum: adding", h: 520}, subtract: {label: "− Chimney sum: subtracting", h: 520}, round: {label: "Rounding number line", h: 480},
+    hcf: {label: "Highest common factor (simplifying)", h: 560}, time: {label: "🕒 Time conversion", h: 480}};
   function toolButtons(parent, q) {
     if (!q.tools) return;
     const row = add(parent, "div", {class: "row tools"});
@@ -619,7 +620,7 @@
       button(row, u, () => {
         const topics = COURSE.filter(t => u === "All units" || t.unit === u);
         runSet(`Mixed set: ${u}`, "10 questions from different topics.",
-          () => shuffle(topics).slice(0, 10).concat(shuffle(topics)).slice(0, 10).map(t => pick([shuffle(t.levels)[0]], 1)[0]), "#/practice");
+          () => shuffle(topics).slice(0, 10).concat(shuffle(topics)).slice(0, 10).map(t => pick([shuffle(t.levels.filter(l => !l.noncalc))[0]], 1)[0]), "#/practice");
       }, u === "All units" ? "primary" : "");
     }
     const flagged = Object.keys(store.flags).filter(id => BYID[id]);
@@ -717,18 +718,50 @@
     if (sub === "papers" && pastPapersFor(t)) return pastPaperPage(t);
     app.innerHTML = `<p><a href="#/practice">← All topics</a></p><h1>${esc(t.name)}</h1>`;
     const actions = add(app, "div", {class: "row"});
-    button(actions, "A mix of everything", () => runSet(t.name, "", () => pick(t.levels, 8), "#/topic/" + t.id), "primary");
+    button(actions, "A mix of everything", () => runSet(t.name, "", () => pick(t.levels.filter(l => !l.noncalc), 8), "#/topic/" + t.id), "primary");
     const pp = pastPapersFor(t);
     if (pp) add(actions, "a", {class: "btn", href: `#/topic/${t.id}/papers`}, `📄 Past paper questions only (${pp[1].length})`);
     const taught = lessonLink(t.levels[0].name, t.id);
     if (taught) add(actions, "a", {class: "btn", href: taught.replace(/\/\d+$/, "")}, "Read the lesson");
-    add(app, "h2", {}, "Or one skill at a time");
-    const grid = add(app, "div", {class: "grid"});
-    for (const l of t.levels) {
-      const s = stats(l.questions);
-      const a = add(grid, "a", {class: "card", href: "#/topic/" + t.id, style: `--unit:${COLOURS[t.unit] || "var(--accent)"}`},
-        `<h3>${esc(l.name)}</h3><div class="bar"><i style="width:${100 * s.right / s.n}%"></i></div><div class="soft small">${s.right}/${s.n} right</div>`);
-      a.addEventListener("click", e => { e.preventDefault(); runSet(l.name, esc(t.name), () => pick([l], 6), "#/topic/" + t.id); });
+    /* Two sections: core skills (the small steps, some from a Skill Gym topic) and exam-style questions (the whole question).
+       Each section can have sub-headings (level.group). */
+    const sources = (t.coreFrom || []).map(id => B.topics.find(x => x.id === id)).filter(Boolean);
+    const coreLevels = [...sources.flatMap(x => x.levels.filter(l => !l.noncalc)), ...t.levels.filter(l => l.kind === "core" && !l.noncalc)];
+    const examLevels = t.levels.filter(l => l.kind !== "core" && !l.noncalc);
+    const pool = [...t.levels, ...sources.flatMap(x => x.levels)];
+    const twin = l => pool.find(x => x.noncalc && x.base === l.name && x.questions[0] && BYID[x.questions[0].id].t === BYID[l.questions[0].id].t);
+    const section = (title, blurb, levels) => {
+      if (!levels.length) return;
+      if (coreLevels.length && examLevels.length) { add(app, "h2", {}, title); add(app, "p", {class: "soft"}, blurb); }
+      else add(app, "h2", {}, "Or one skill at a time");
+      for (const g of [...new Set(levels.map(l => l.group || ""))]) {
+        if (g) add(app, "h3", {}, esc(g));
+        const grid = add(app, "div", {class: "grid"});
+        for (const l of levels.filter(x => (x.group || "") === g)) {
+          const s = stats(l.questions), nc = twin(l), style = `--unit:${COLOURS[t.unit] || "var(--accent)"}`;
+          const badge = l.calc === "nocalc" ? "✏️ No calculator" : nc ? "🧮 or ✏️ Either" : "🧮 Calculator";
+          const bar = (x, st) => `<div class="bar"><i style="width:${100 * st.right / st.n}%"></i></div><div class="soft small">${st.right}/${st.n} right</div>`;
+          if (!nc) {
+            const a = add(grid, "a", {class: "card", href: "#/topic/" + t.id, style}, `<h3>${esc(l.name)}</h3><div class="soft small">${badge}</div>${bar(l, s)}`);
+            a.addEventListener("click", e => { e.preventDefault(); runSet(l.name, esc(t.name), () => pick([l], 6), "#/topic/" + t.id); });
+            continue;
+          }
+          /* Can be on either paper: the pupil picks the calculator or the non-calculator version. */
+          const card = add(grid, "div", {class: "card", style}, `<h3>${esc(l.name)}</h3><div class="soft small">${badge}</div>`);
+          const row = add(card, "div", {class: "row", style: "margin:8px 0"});
+          for (const [x, label] of [[l, "🧮 Calculator"], [nc, "✏️ No calculator"]]) {
+            const b = button(row, label, () => runSet(x.name, esc(t.name), () => pick([x], 6), "#/topic/" + t.id));
+            b.title = x === l ? "Practise with a calculator" : "Easier numbers, with working scaffolds";
+          }
+          card.insertAdjacentHTML("beforeend", bar(l, stats([...l.questions, ...nc.questions])));
+        }
+      }
+    };
+    section("Core skills", "The small steps. Get these right first.", coreLevels);
+    section("Exam-style questions", "Whole questions like the ones in the exam.", examLevels);
+    for (const x of sources) {
+      const lesson = B.lessons.find(y => y.sections.some(sec => sec.refs.some(r => r[0] === x.id)));
+      if (lesson) add(app, "p", {}, `<a class="btn" href="#/learn/${lesson.id}">Read the ${esc(lesson.title)} lesson</a>`);
     }
     const wanted = PP_ALIAS[t.name] || t.name;
     const key = [t.unit + "|" + wanted, ...Object.keys(B.pastPapers)].find(k => B.pastPapers[k] && k.split("|")[1] === wanted);

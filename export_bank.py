@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 from n5n import kit
 from n5n.kit import Skip
 from n5n.lessons import LESSONS
-from n5n.registry import TOPICS, CORE, NC_SKILLS
+from n5n.registry import TOPICS, CORE, NC_SKILLS, KIND, GROUP, CORE_OF, calc_mode
 from n5n import assessments as AS
 
 PER_LEVEL = 14
@@ -71,15 +71,42 @@ def tools_for(q, topic):
     """Scaffold buttons for a NON-calculator question: the working the question needs."""
     ps = q.get("parts") or [q]
     asked = plain_text(" ".join([q["text"]] + [p.get("text", "") for p in ps]))
-    every = asked + plain_text(" ".join(x for p in ps for x in p.get("sol", []) + [s["p"] for s in p.get("steps", [])]))
+    working = plain_text(" ".join(x for p in ps for x in p.get("sol", []) + [s["p"] for s in p.get("steps", [])]))
+    every = asked + " " + working
     ops = []
     if "×" in every:
         ops.append("multiply")
     if "÷" in every:
         ops.append("divide")
-    if topic == "Significant Figures":
+    if re.search(r"\d{2,}\s*\+\s*[£\d]|\+\s*[£]?\d{2,}", every):
+        ops.append("add")
+    if re.search(r"\d{2,}\s*[−-]\s*[£\d]", working) or re.search(r"[−-]\s*[£]?\d{2,}", working):
+        ops.append("subtract")
+    if topic == "Significant Figures" or re.search(r"significant figure|nearest|round", every, re.I):
         ops.append("round")
-    return ops
+    if re.search(r"simplest form|simplify", asked, re.I):
+        ops.append("hcf")
+    if re.search(r"24-hour|\b\d{1,2}(:\d\d)? ?(am|pm)\b", asked, re.I):
+        ops.append("time")
+    return ops[:4]
+
+
+def easy(q):
+    """A question a pupil can do without a calculator: every number in it and in its answer has at most 3 significant digits."""
+    ps = q.get("parts") or [q]
+    def sig(tok):
+        t = tok.replace(",", "").replace(" ", "")
+        t = t.replace(".", "").lstrip("0").rstrip("0")
+        return len(t)
+    texts = " ".join([q["text"]] + [p.get("text", "") for p in ps])
+    texts = re.sub(r"\b\d{1,2}:\d\d\b", " ", plain_text(texts))
+    if any(sig(m) > 3 for m in re.findall(r"\d[\d,]*(?:\.\d+)?", texts)):
+        return False
+    for p in ps:
+        a = p.get("a")
+        if isinstance(a, (int, float)) and sig(f"{a:.6f}".rstrip("0").rstrip(".")) > 3:
+            return False
+    return True
 
 
 def make_level(unit, topic, skill, fn, nc=False, seed="", count=PER_LEVEL, scaffold=False):
@@ -96,12 +123,14 @@ def make_level(unit, topic, skill, fn, nc=False, seed="", count=PER_LEVEL, scaff
                 continue
             if q is None:
                 continue
+            if nc and not easy(q):
+                continue
             k = key_of(q)
             if k in seen:
                 continue
             seen.add(k)
             q["id"] = slug(unit, topic, skill, "nc" if nc else "", seed) + "-" + hashlib.sha1(k.encode()).hexdigest()[:8]
-            if scaffold:
+            if scaffold or nc:
                 tools = tools_for(q, topic)
                 if tools:
                     q["tools"] = tools
@@ -127,9 +156,13 @@ def write_tools():
     for op in ("multiply", "divide"):
         (HERE / f"site/widgets/tool-{op}.html").write_text((N5_SITE / f"widgets/tool-{op}.html").read_text())
     head, _, tail = page.rpartition("</body>")
-    for op, app in (("add", "ca-app"), ("subtract", "cs-app"), ("round", "rn-app")):
+    for op, app in (("add", "ca-app"), ("subtract", "cs-app"), ("round", "rn-app"), ("hcf", "hcf-app"), ("time", "tc-app")):
         script = f"{TOOL_HIDE}<script>window.addEventListener('load',function(){{showApp('{app}');var p=document.querySelector('#{app} .pill[data-mode=\"custom\"]');if(p)p.click();}});</script></body>"
         (HERE / f"site/widgets/tool-{op}.html").write_text(head + script + tail)
+
+
+NO_NC = []
+MERGES = [("Fractions", ["Fraction Skills", "Fractions"]), ("Rounding", ["Rounding", "Significant Figures"])]
 
 
 def main():
@@ -137,11 +170,29 @@ def main():
     for unit, name, levels in TOPICS:
         entry = {"id": slug(unit, name), "unit": unit, "name": name, "gym": unit == CORE, "exact": unit == CORE, "levels": []}
         for skill, fn in levels:
-            qs = make_level(unit, name, skill, fn, scaffold=unit == CORE)
-            entry["levels"].append({"name": skill, "questions": qs, "exam": False})
+            mode = calc_mode(unit, name, skill)
+            qs = make_level(unit, name, skill, fn, scaffold=mode == "nocalc")
+            lv = {"name": skill, "questions": qs, "exam": False, "calc": mode}
+            if KIND.get((name, skill)):
+                lv["kind"] = KIND[(name, skill)]
+            if GROUP.get((name, skill)):
+                lv["group"] = GROUP[(name, skill)]
+            entry["levels"].append(lv)
             total += len(qs)
+            if mode == "either":
+                try:
+                    nq = make_level(unit, name, skill, fn, nc=True, count=10)
+                except RuntimeError:
+                    lv["calc"] = "calc"
+                    NO_NC.append(f"{name} / {skill}")
+                    continue
+                entry["levels"].append({"name": f"{skill} (non-calculator)", "base": skill, "noncalc": True, "calc": "nocalc", "questions": nq, "exam": False,
+                                        **({"kind": lv["kind"]} if "kind" in lv else {}), **({"group": lv["group"]} if "group" in lv else {})})
+                total += len(nq)
         topics.append(entry)
     by_name = {t["name"]: t for t in topics}
+    for tname, srcs in CORE_OF.items():
+        by_name[tname]["coreFrom"] = [by_name[x]["id"] for x in srcs]
     lessons = []
     for t in topics:
         secs = LESSONS.get(t["name"])
@@ -150,16 +201,32 @@ def main():
         known = {l["name"] for l in t["levels"] if not l.get("noncalc")}
         built = []
         for title, notes, examples, warns, skills in secs:
+            refs = []
             for s in skills:
+                if "::" in s:          # a skill from another topic, e.g. "Currency::Multiples of 10"
+                    other, sk = s.split("::")
+                    ot = next(x for x in topics if x["name"] == other)
+                    if sk not in {l["name"] for l in ot["levels"]}:
+                        raise RuntimeError(f"{t['name']}: lesson names a missing skill {s!r}")
+                    refs.append([ot["id"], sk])
+                    continue
                 if s not in known:
                     raise RuntimeError(f"{t['name']}: lesson names a missing skill {s!r}")
+                refs.append([t["id"], s])
             built.append({"title": title, "teach": md(notes),
                           "examples": [{"intro": f"<p>{inline(q)}</p>", "lines": [f"<p>{inline(x)}</p>" for x in steps]} for q, steps in examples],
-                          "warnings": [f"<p>{inline(w)}</p>" for w in warns], "refs": [[t["id"], s] for s in skills]})
-        covered = {s for sec in secs for s in sec[4]}
+                          "warnings": [f"<p>{inline(w)}</p>" for w in warns], "refs": refs})
+        covered = {s for sec in secs for s in sec[4] if "::" not in s}
         if covered != known:
             raise RuntimeError(f"{t['name']}: skills not in any lesson section: {known - covered}")
-        lessons.append({"id": t["id"], "title": t["name"], "unit": "Number skills" if t["gym"] else t["unit"], "worksheet": False, "sections": built})
+        lessons.append({"id": t["id"], "title": t["name"], "unit": "Numeracy" if t["gym"] else t["unit"], "worksheet": False, "sections": built})
+    # One lesson for related topics: (title, topic names in order). The first topic's id is the lesson's id.
+    for title, names in MERGES:
+        ids = [by_name[n]["id"] for n in names]
+        parts = [x for i in ids for x in lessons if x["id"] == i]
+        lessons = [x for x in lessons if x["id"] not in ids]
+        lessons.insert(next((k for k, x in enumerate(lessons) if x["unit"] == "Numeracy"), len(lessons)),
+                       {"id": ids[0], "title": title, "unit": "Numeracy", "worksheet": False, "sections": [s for x in parts for s in x["sections"]]})
     fn_of = {(n, sk): f for _, n, ls in TOPICS for sk, f in ls}
     unit_of = {n: u for u, n, _ in TOPICS}
     papers, held = [], []
@@ -178,6 +245,7 @@ def main():
     out = HERE / "site/data/bank.js"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("window.BANK = " + json.dumps(bank, ensure_ascii=False, separators=(",", ":")) + ";\n")
+    print("no easy-number version possible, set to calculator only:", NO_NC)
     print(f"{len(topics)} topics, {sum(len(t['levels']) for t in topics)} skills, {total} questions, {len(lessons)} lessons -> {out.stat().st_size // 1024} KB")
 
 
