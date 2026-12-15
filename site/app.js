@@ -833,6 +833,7 @@
   let clock = null, test = null;
   const stopClock = () => { clearInterval(clock); clock = null; };
 
+  const testMode = {v: "mixed"};   // kept while the pupil moves between pages
   function testSetup() {
     app.innerHTML = `<h1>Timed test</h1><p class="soft">There is no help. You get your marks at the end. Each part is worth 1 point.</p>`;
     if (NM.length) {
@@ -843,6 +844,15 @@
         button(nmRow, label, () => startTest(null, n, mins, "Never miss"), "primary");
       add(app, "h2", {}, "Or choose your own");
     }
+    add(app, "h2", {}, "Calculator");
+    const modeRow = add(app, "div", {class: "row"});
+    const drawMode = () => {
+      modeRow.innerHTML = "";
+      for (const [v, label] of [["mixed", "Mixture of both"], ["calc", "🧮 Calculator only"], ["nocalc", "✏️ No calculator only"]])
+        button(modeRow, label, () => { testMode.v = v; drawMode(); }, testMode.v === v ? "primary" : "").setAttribute("aria-pressed", testMode.v === v);
+    };
+    drawMode();
+    add(app, "p", {class: "soft"}, "Each question says whether a calculator is allowed. Non-calculator questions have scaffold buttons.");
     const chosen = new Set(UNITS);
     add(app, "h2", {}, "Units");
     const row = add(app, "div", {class: "row"});
@@ -866,8 +876,9 @@
   }
 
   /* Chooses the test questions. No two questions come from the same skill (question type) unless the test has more questions than skills.
-     Exam-style questions only: the core skills and the non-calculator copies are for practice. Returns [{q, level}]. */
-  function pickTest(topics, n, kind) {
+     Exam-style questions only: the core skills and the non-calculator copies are for practice. Returns [{q, level, nc}]: nc is true when the question is the non-calculator version.
+     mode: "mixed" (about half and half), "calc" or "nocalc". */
+  function pickTest(topics, n, kind, mode = "mixed") {
     let order = [];
     if (kind === "Never miss") {        // one question per topic first (higher-mark topics first), then go round again
       const items = NM.filter(i => nmLevels(i).length);
@@ -876,8 +887,11 @@
     }
     while (order.length < n) order = order.concat(shuffle(topics));
     const usedQ = new Set(), usedL = new Set(), picked = [];
-    const examLevels = t => t.levels.filter(l => !l.noncalc && l.kind !== "core");
+    const allowed = l => mode === "mixed" || (mode === "nocalc" ? l.calc !== "calc" : l.calc !== "nocalc");
+    const examLevels = t => t.levels.filter(l => !l.noncalc && l.kind !== "core" && allowed(l));
     const harder = t => { const u = examLevels(t), e = u.filter(l => l.exam); return e.length ? e : u.slice(Math.floor(u.length / 2)); };
+    const twinOf = l => BYID[l.questions[0].id].t.levels.find(x => x.noncalc && x.base === l.name);
+    let ncCount = 0;
     /* pass 1: a new skill from the harder half of the topic; pass 2: any new skill; pass 3: only when the test is longer than the number of skills */
     for (const pass of [1, 2, 3]) {
       for (const t of order) {
@@ -886,9 +900,17 @@
         const options = levels.flatMap(l => l.questions.filter(q => !usedQ.has(q.id) && partsOf(q).some(p => !p.explain)).map(q => ({q, level: l})));
         if (!options.length) continue;
         const pickOne = shuffle(levels.filter(l => options.some(o => o.level === l)))[0];
-        const choice = shuffle(options.filter(o => o.level === pickOne))[0];
-        usedQ.add(choice.q.id); usedL.add(choice.level);
-        picked.push(choice);
+        let nc = pickOne.calc === "nocalc", from = pickOne;
+        const twin = pickOne.calc === "either" ? twinOf(pickOne) : null;
+        if (twin) {            // can be on either paper: follow the mode, or balance the mix
+          nc = mode === "nocalc" || (mode === "mixed" && ncCount < picked.length - ncCount);
+          if (nc) from = twin;
+        }
+        const qs = from.questions.filter(q => !usedQ.has(q.id) && partsOf(q).some(p => !p.explain));
+        const q = shuffle(qs.length ? qs : options.filter(o => o.level === pickOne).map(o => o.q))[0];
+        usedQ.add(q.id); usedL.add(pickOne);
+        if (nc) ncCount++;
+        picked.push({q, level: pickOne, nc});
       }
     }
     return picked;
@@ -896,7 +918,8 @@
   window.pickTest = pickTest;   // used by the tests
 
   function startTest(topics, n, mins, kind) {
-    runPaper(pickTest(topics, n, kind).map(x => x.q), mins, kind, {});
+    const picked = pickTest(topics, n, kind, testMode.v);
+    runPaper(picked.map(x => x.q), mins, kind, {labels: new Map(picked.map(x => [x.q.id, x.nc]))});
   }
 
   /* Sits a list of questions against the clock. opts: {tools: show scaffold buttons, title, note}. */
@@ -918,7 +941,8 @@
       header(card, q, i + 1);
       card.querySelector(".head .row").remove();      // no skill name or flag in a test
       if (q.marks) add(card.querySelector(".head"), "span", {class: "pill", style: "margin-left:8px"}, `${q.marks.length} mark${q.marks.length > 1 ? "s" : ""}`);
-      if (opts.tools) toolButtons(card, q);
+      if (opts.labels) add(card.querySelector(".head"), "span", {class: "pill", style: "margin-left:8px"}, opts.labels.get(q.id) ? "✏️ No calculator" : "🧮 Calculator");
+      if (opts.tools || (opts.labels && q.tools)) toolButtons(card, q);
       partsOf(q).forEach((part, j) => {
         if (part.explain) return;
         const wrap = add(card, "div", {class: q.parts ? "part" : ""});
